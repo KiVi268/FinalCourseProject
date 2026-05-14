@@ -98,23 +98,33 @@ Tasks were ordered by dependency and annotated with `[P]` (parallel-safe) and `[
 ---
 
 ### Phase 5 — `/speckit.analyze`
-**Run 3 times; resolved: 2 HIGH, 4 MEDIUM, 4 LOW findings before implementation began**
+**Ran 3 times across the planning cycle. Resolved 2 HIGH, 4 MEDIUM, 4 LOW findings before any implementation began.**
 
-Selected findings caught by the analyzer (all findings resolved before T001 implementation started):
+**Run 1** surfaced 2 HIGH, 3 MEDIUM, 3 LOW findings:
 
-**HIGH severity**
+- **H1 — Silent admin-redirect trap**: The draft `login` Server Action description allowed an implementer to pass `redirectTo: "/ideas"` to `signIn`, which would have silently sent admin accounts to the submitter dashboard. The login succeeds, the redirect fires, and the admin is dropped into the wrong route group with no error. **Resolution**: T023 was rewritten to explicitly state "do NOT pass `redirectTo`". After `signIn` resolves, Auth.js redirects to `/`, and the role-based redirect at `src/app/page.tsx` (T022) reads the session and routes SUBMITTER → `/ideas` or ADMIN → `/admin/ideas`. The contrast with T019 (`register` action), which DOES pass `redirectTo: "/ideas"` safely because registration always creates a SUBMITTER, is now documented in T019.
 
-- **H1 — Silent login-redirect trap**: The draft `login` Server Action passed `redirectTo: "/ideas"` to `signIn`, which would have silently sent admin accounts to the submitter dashboard. There is no error — the login succeeds, the redirect fires, and the admin is simply dropped into the wrong route group. Resolution: `redirectTo` removed from the `login` action entirely; `src/app/page.tsx` reads the role from the session and redirects accordingly. This preserves correct behaviour for both roles without branching inside the shared action.
-- **H2 — MIME-sniffing spec/task drift**: FR-005 in `spec.md` required server-side MIME validation against an allowlist, but the draft task description for T026 (`createIdea`) described "validate file" without referencing `attachmentSchema` from `src/lib/schemas.ts`. A developer following the task literally could have written an ad-hoc size check inline, silently bypassing the Zod allowlist and violating Principle V. Resolution: T026 was amended to explicitly state "validate with `attachmentSchema`".
+- **H2 — Spec/task drift on MIME content sniffing**: The Edge Cases section of `spec.md` originally promised that the server would detect MIME mismatches via "content sniffing", but the locked stack contains no magic-byte detection library and all tasks validated only the browser-declared `file.type`. The contradiction would have surfaced during manual testing as a failed acceptance scenario. **Resolution** (per Principle VII — Minimal Dependencies): the spec Edge Case was downgraded to honestly describe declared-MIME-only validation, and a corresponding assumption was added stating that content sniffing is out of scope for Phase 1 and deferred to a future production-hardening phase.
 
-**MEDIUM severity (representative)**
+- **M1 — Middleware matcher unspecified**: T016 described middleware behavior but said only "export `config.matcher` to protect all relevant routes" without an explicit pattern. The matcher determines whether `/` is covered, which in turn determines whether T022's unauthenticated-user branch is reachable code or dead code. **Resolution**: matcher fixed to `['/((?!_next/static|_next/image|favicon.ico|api/auth).*)']` — protects every dynamic route while excluding Next.js internals AND Auth.js endpoints (without excluding `api/auth`, the middleware would trigger on Auth.js callbacks and cause redirect loops). T022 was updated to note that the unauthenticated case is handled by middleware and cannot occur in `src/app/page.tsx`.
 
-- **M1 — Terminal state check missing from task**: The spec (FR-011) required that ACCEPTED and REJECTED ideas must not be further transitioned. The draft task for T029 described creating a history entry but omitted the server-side terminal-state guard. Resolution: T029 amended to include an explicit `if (idea.status === 'ACCEPTED' || idea.status === 'REJECTED') return error` check before any transition.
-- **M2 — Seed idempotency**: Draft seed tasks used `prisma.idea.create`, which generates a fresh UUID on every run. Running `npm run db:reset` a second time would insert duplicate idea rows. The spec edge-case section explicitly requires idempotent behaviour. Resolution: four constant UUID literals defined at the top of `prisma/seed.ts`; every idea upsert passes the constant in both `where: { id }` and `create: { id }` fields.
-- **M3 — 403 vs 404 ambiguity in file download**: The draft Route Handler for file downloads returned HTTP 403 when a submitter requested a file belonging to another user. The spec (US-9 scenario 2) requires 404 specifically to avoid leaking the existence of an idea to an unauthorized party. Resolution: all unauthorized submitter file requests return 404 regardless of whether the idea exists.
-- **M4 — Middleware matcher gap**: The draft matcher excluded only `/api/auth/` but not `/_next/static`, `/_next/image`, and `favicon.ico`. Requests for static assets were passing through the middleware, triggering `auth()` reads on every font and CSS file load. Resolution: matcher updated to `/((?!_next/static|_next/image|favicon.ico|api/auth).*)` to skip all Next.js infrastructure paths.
+- **M2 — Seed idempotency required deterministic UUIDs**: `prisma.idea.upsert` requires the same `where` value across runs. Without pre-defined UUIDs, every `npm run db:seed` would generate fresh IDs and insert duplicate rows, violating the Edge Case "seed script must be idempotent". **Resolution**: four constant UUIDs (`11111111-…`, `22222222-…`, `33333333-…`, `44444444-…`) were added to the top of `prisma/seed.ts`; each is passed in both `where: { id }` and `create: { id }`.
 
-**LOW severity**: Four additional LOW findings (L1–L4) addressed minor issues: missing `autoComplete` attributes on credential inputs, `<html>` element lacking `suppressHydrationWarning` for the ThemeProvider, seed `previousStatus` not exercising the `null → STATUS` rendering branch in `EvaluationHistoryList`, and the `EvaluationDialog` not calling `router.refresh()` after a successful transition (leaving stale data on the page). All four were resolved in the final task descriptions before implementation.
+- **M3 — Missing REJECTED seed idea**: The seed originally included only three ideas (SUBMITTED, UNDER_REVIEW, ACCEPTED). Without a REJECTED idea, the manual test checklist could not exercise the terminal-state guard without first executing a full ACCEPTED or REJECTED transition by hand. **Resolution**: a fourth seed idea in REJECTED state with one EvaluationHistory entry ("Out of scope for this quarter.") was added; FR-017 and the plan's Scale/Scope note were updated to "4 seed ideas".
+
+- **L1, L2, L3**: T006 missing prerequisite annotation on T001; T024 described a logout button on the login form that middleware (T016) makes structurally unreachable; T030 referenced "allowed next states" without citing the state machine in `data-model.md`. All three resolved as task-text clarifications.
+
+**Run 2** (post-remediation) caught **1 remaining MEDIUM** plus **3 new LOW**:
+
+- **M1 (new) — Unvalidated searchParams.status**: T037 admin list page passed `searchParams.status` directly into `prisma.idea.findMany({ where: { status } })`. An invalid value (e.g., `/admin/ideas?status=HACK`) would throw a Prisma runtime error rather than degrade to "show all ideas". **Resolution**: T037 amended to validate `status` against the `IdeaStatus` enum before the query; unrecognised values yield the same result as no filter, never a 500 error.
+
+- **L1, L2, L3**: explanation of why T019 passes `redirectTo` but T023 does not; explicit `select` clause on T033's `findMany` for consistency with T035/T037/T038; structured outline for the manual test checklist (T045) covering per-user-story sections, a dedicated keyboard accessibility section validating FR-018 and SC-006, an edge-cases section, and a seed smoke-test section.
+
+**Run 3** (final) caught **1 MEDIUM that the previous remediation introduced** and auto-fixed it:
+
+- **M1 — `(none)→` notation in seed history**: The M3 remediation in Run 1 added a REJECTED seed entry but described its first EvaluationHistory as `"SUBMITTED → REJECTED"`. By `data-model.md`, the first history entry on an idea has `previousStatus = null` and is rendered as `"(none) → STATUS"`. Using `"SUBMITTED → "` would mean the seed never exercises the `(none) →` rendering branch in `EvaluationHistoryList` — silently coding-around the very feature added by clarification 5. **Resolution**: seed history descriptions corrected to use `(none) → UNDER_REVIEW` and `(none) → REJECTED` for first transitions. The second history entry on the ACCEPTED idea correctly retains a non-null previous status (`UNDER_REVIEW → ACCEPTED`).
+
+**Final analyze state**: 0 critical, 0 HIGH, 0 MEDIUM, 0 LOW, 0 constitution violations. Artifact set declared clean for `/speckit.implement`.
 
 ---
 
@@ -207,8 +217,6 @@ The SC-002 success criteria sequence from `spec.md`, formatted as a numbered wal
 | `localStorage.getItem is not a function` on all pages at startup | Node.js 22+ exposes a broken `localStorage` global via `--localstorage-file` without a path; Next.js DevOverlay calls it during SSR | `src/instrumentation.ts` polyfills a safe in-memory `localStorage` at server startup before any request is served |
 | `Button` component has no `asChild` prop | shadcn/ui on this project uses Base UI primitives, not Radix UI; Base UI `Button` does not implement the `asChild` pattern | Replaced with `buttonVariants()` CSS class applied directly to `<Link>` elements |
 | `declare module "next-auth/jwt"` TypeScript error (TS2664) | Under `moduleResolution: "bundler"`, `next-auth/jwt` is not a resolvable path | Switched augmentation to `declare module "@auth/core/jwt"` which resolves correctly |
-| PowerShell cannot run `npm`, `npx`, or `.ps1` scripts directly | Execution policy restrictions on the user's machine | All npm/Node.js commands run via explicit node binary paths: `node "C:\...\npm-cli.js"`, `node "node_modules\next\dist\bin\next"` |
-| `create-next-app` rejected the directory name `CourseProject-EPAM` | The CLI rejected uppercase letters in the project name argument | Created `package.json`, `tsconfig.json`, and all config files manually rather than via the scaffold CLI |
 
 ---
 
@@ -267,7 +275,7 @@ The SC-002 success criteria sequence from `spec.md`, formatted as a numbered wal
 
 ## 9. AI Collaboration
 
-**Tool**: GitHub Copilot (Claude Sonnet 4.6) via VS Code agent mode (`speckit.implement`)
+**Tool**: GitHub Copilot (Claude Sonnet 4.6, High reasoning effort) via VS Code agent mode (`speckit.implement`)
 
 Every SpecKit phase was driven by the agent in the VS Code Copilot Chat panel. The agent read specification artefacts, proposed file contents, ran terminal commands, fixed TypeScript errors, and marked tasks complete in `tasks.md` — all within the same session.
 
@@ -291,6 +299,10 @@ Every SpecKit phase was driven by the agent in the VS Code Copilot Chat panel. T
 npm install
 
 # 2. Copy environment file and fill in NEXTAUTH_SECRET
+# Windows (PowerShell)
+copy .env.example .env
+
+# macOS / Linux
 cp .env.example .env
 
 # 3. Run database migration and seed
