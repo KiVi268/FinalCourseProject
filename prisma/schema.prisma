@@ -1,0 +1,90 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUBMITTER
+  ADMIN
+}
+
+enum Category {
+  TECHNICAL
+  PROCESS_IMPROVEMENT
+  CLIENT_SOLUTION
+  OTHER
+}
+
+enum IdeaStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  fullName     String
+  passwordHash String
+  role         Role     @default(SUBMITTER)
+  createdAt    DateTime @default(now())
+
+  ideas       Idea[]
+  evaluations EvaluationHistory[]
+
+  @@index([email])
+}
+
+model Idea {
+  id          String     @id @default(uuid())
+  title       String
+  description String
+  category    Category
+  status      IdeaStatus @default(SUBMITTED)
+  authorId    String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  author     User               @relation(fields: [authorId], references: [id])
+  attachment Attachment?
+  history    EvaluationHistory[]
+
+  @@index([authorId])
+  @@index([status])
+}
+
+model Attachment {
+  id           String   @id @default(uuid())
+  ideaId       String   @unique
+  originalName String
+  storedName   String
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+
+  idea Idea @relation(fields: [ideaId], references: [id])
+}
+
+model EvaluationHistory {
+  id             String     @id @default(uuid())
+  ideaId         String
+  evaluatorId    String
+  previousStatus IdeaStatus?
+  newStatus      IdeaStatus
+  feedback       String?
+  createdAt      DateTime   @default(now())
+
+  idea      Idea @relation(fields: [ideaId], references: [id])
+  evaluator User @relation(fields: [evaluatorId], references: [id])
+
+  @@index([ideaId])
+  @@index([evaluatorId])
+}

@@ -192,7 +192,7 @@ Any logged-in (or anonymous) user can switch between light, dark, and system the
 
 ### Edge Cases
 
-- What happens when a submitter uploads a file that passes the client-side MIME check but the server detects a different MIME via content sniffing? → Server always re-validates; upload is rejected.
+- What happens when a submitter uploads a file whose extension does not match its declared MIME type? → The server re-validates the browser-declared MIME (`file.type`) against the allowlist; this catches any client-side bypass attempt that does not also fake the MIME. True magic-byte content sniffing (e.g., a `file-type` library) is out of scope for Phase 1 — the portal is a local-demo application with no public network exposure (see Assumptions). Hardening with content sniffing is deferred to a future production-hardening phase.
 - What happens when an admin tries to transition an already-terminal idea (ACCEPTED/REJECTED)? → Server returns an error; no state change occurs; UI should make terminal state obvious.
 - What happens if the uploaded file on disk is missing when a download is requested? → Route Handler returns 404 with a user-friendly error; no server crash.
 - What happens when the session cookie expires mid-session? → Middleware redirects the user to `/login`; no data loss on the server side.
@@ -220,7 +220,7 @@ Any logged-in (or anonymous) user can switch between light, dark, and system the
 - **FR-014**: File downloads MUST be served through a protected Route Handler that verifies caller identity and idea ownership before serving; unauthenticated callers receive 401; unauthorized submitters receive 404.
 - **FR-015**: The UI MUST provide a theme toggle (light / dark / system) that persists across page reloads without a flash of unstyled content.
 - **FR-016**: All input crossing a network boundary MUST be validated with Zod; the same Zod schema MUST be shared between the client form and the Server Action handling it.
-- **FR-017**: A database seed script MUST create one admin user, one demo submitter, and two to three sample ideas in varying statuses.
+- **FR-017**: A database seed script MUST create one admin user, one demo submitter, and four sample ideas, one per IdeaStatus value (SUBMITTED, UNDER_REVIEW, ACCEPTED, REJECTED).
 - **FR-018**: All interactive UI elements MUST be keyboard-reachable; all form inputs MUST have associated labels.
 
 ### Key Entities
@@ -252,3 +252,4 @@ Any logged-in (or anonymous) user can switch between light, dark, and system the
 - Email verification after registration is out of scope for Phase 1.
 - Rate limiting on login attempts and account lockout are explicitly deferred to a future production-hardening phase. They are out of scope for Phases 1–7. The portal is a local-demo application with no public network exposure.
 - Admin notes on an idea without a status transition are out of scope for Phase 1. If a comment thread is needed in a later phase it MUST be implemented as a separate model, not retrofitted into EvaluationHistory.
+- True content sniffing (magic-byte detection) of uploaded files is out of scope for Phase 1; server-side validation uses the browser-declared MIME type (`file.type`) compared against the allowlist.

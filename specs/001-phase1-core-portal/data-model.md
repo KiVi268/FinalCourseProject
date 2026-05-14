@@ -58,7 +58,7 @@ Represents a registered portal account.
 | `id` | `String` | `@id @default(uuid())` | UUID primary key |
 | `email` | `String` | `@unique` | Stored lowercased; used for auth lookup |
 | `fullName` | `String` | required | Displayed in idea lists and history entries |
-| `password` | `String` | required | bcrypt hash (cost 10); never returned to client |
+| `passwordHash` | `String` | required | bcryptjs hash of the user's password (cost 10); never returned to the client; never serialized in API responses |
 | `role` | `Role` | `@default(SUBMITTER)` | ADMIN assignable via seed only |
 | `createdAt` | `DateTime` | `@default(now())` | Registration timestamp |
 | `ideas` | `Idea[]` | relation | Ideas authored by this user |
@@ -152,7 +152,7 @@ All constraints below are enforced by Zod schemas and re-checked in the Server A
 |---|---|---|
 | User | `email` | `z.string().email()` |
 | User | `fullName` | `z.string().min(2).max(100)` |
-| User | `password` | `z.string().min(8)` |
+| User | `password` *(registration form field, not DB column)* | `z.string().min(8)` — validates the plaintext input before hashing; the DB column is `passwordHash` |
 | Idea | `title` | `z.string().min(5).max(120)` |
 | Idea | `description` | `z.string().min(20).max(5000)` |
 | Idea | `category` | `z.nativeEnum(Category)` |
@@ -197,9 +197,9 @@ enum IdeaStatus {
 model User {
   id          String             @id @default(uuid())
   email       String             @unique
-  fullName    String
-  password    String
-  role        Role               @default(SUBMITTER)
+  fullName      String
+  passwordHash  String
+  role          Role               @default(SUBMITTER)
   createdAt   DateTime           @default(now())
   ideas       Idea[]
   evaluations EvaluationHistory[]

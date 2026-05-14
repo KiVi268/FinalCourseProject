@@ -133,7 +133,7 @@ Each scenario is independently runnable in under 30 seconds. Run against a local
 ### TC-4.1: Submitter sees their ideas, newest first
 
 **Steps**: Log in as `demo@innovatepam.local` → Navigate to `/ideas`  
-**Expected**: All 3 seeded ideas for the demo user visible; each shows title, category, status, and submission date; newest idea appears first  
+**Expected**: All 4 seeded ideas for the demo user visible; each shows title, category, status, and submission date; newest idea appears first  
 ☐ Pass / ❌ Fail
 
 ### TC-4.2: Empty state shown when no ideas exist
@@ -337,6 +337,105 @@ Each scenario is independently runnable in under 30 seconds. Run against a local
 **Steps**: Look at the status badge on any idea  
 **Expected**: The badge text (e.g., "SUBMITTED", "ACCEPTED") is readable; status is not conveyed only by badge color  
 ☐ Pass / ❌ Fail
+
+---
+
+## Keyboard Accessibility (FR-018 / SC-006)
+
+One item per interactive surface — verifies Tab / Enter / Space operability.
+
+### TC-KA.1: Registration form
+
+**Steps**: Navigate to `/register` → Tab through fields in sequence  
+**Expected**: Full Name → Email → Password → Create Account button each receive visible focus; pressing Enter on the button submits the form  
+☐ Pass / ❌ Fail
+
+### TC-KA.2: Login form
+
+**Steps**: Navigate to `/login` → Tab through fields  
+**Expected**: Email → Password → Sign In button each receive focus; Enter submits the form  
+☐ Pass / ❌ Fail
+
+### TC-KA.3: Idea submission form
+
+**Steps**: Navigate to `/ideas/new` → Tab through all fields  
+**Expected**: Title → Description → Category (Space opens, arrow keys select, Enter closes) → Attachment → Submit button all reachable; Enter on Submit button submits the form  
+☐ Pass / ❌ Fail
+
+### TC-KA.4: Idea filter dropdown (admin)
+
+**Steps**: Navigate to `/admin/ideas` → Tab to the Status filter select  
+**Expected**: Select receives focus; Space opens it; arrow keys navigate options; Enter or click selects; Escape closes without selecting  
+☐ Pass / ❌ Fail
+
+### TC-KA.5: Evaluation dialog
+
+**Steps**: Tab to and activate the "Evaluate" button with Enter → Tab through dialog  
+**Expected**: Status select → Feedback textarea → Save → Cancel all reachable via Tab; Enter on Save submits; Escape closes the dialog  
+☐ Pass / ❌ Fail
+
+### TC-KA.6: Theme toggle
+
+**Steps**: Tab to the theme toggle button in the nav bar  
+**Expected**: Button receives visible focus; Enter or Space activates the toggle and cycles the theme  
+☐ Pass / ❌ Fail
+
+### TC-KA.7: Logout button
+
+**Steps**: Tab to the "Log Out" button in the nav bar  
+**Expected**: Button receives visible focus; Enter activates it and ends the session  
+☐ Pass / ❌ Fail
+
+---
+
+## Edge Cases
+
+### TC-EC.1: Invalid MIME type — extension/content mismatch
+
+**Steps**: Rename a `.txt` or `.exe` file to `evil.pdf` → Attempt to upload it on `/ideas/new`  
+**Expected**: Server validates the browser-declared `file.type`; the file is rejected with an error message; idea is not saved  
+☐ Pass / ❌ Fail
+
+### TC-EC.2: Terminal-state transition guard
+
+**Steps**: Log in as admin → Open the ACCEPTED (or REJECTED) seeded idea → Attempt to trigger a status transition  
+**Expected**: The Evaluate button is absent; if a POST is forced (via devtools/curl), the server returns `"Cannot transition a terminal idea"` and the status does not change  
+☐ Pass / ❌ Fail
+
+### TC-EC.3: Missing file on disk
+
+**Steps**: Log in as demo submitter → Submit an idea with a valid PDF attachment → Manually delete the file from `./uploads/` → Click the download link  
+**Expected**: HTTP 404 is returned with a user-friendly error; the server does not crash or return a 500  
+☐ Pass / ❌ Fail
+
+### TC-EC.4: Expired session mid-navigation
+
+**Steps**: Log in as any user → Open DevTools → Application → Cookies → Delete the session cookie → Navigate to `/ideas`  
+**Expected**: Middleware intercepts the request and redirects to `/login`; no data loss or error page  
+☐ Pass / ❌ Fail
+
+### TC-EC.5: Repeated seed run (idempotency)
+
+**Steps**: With the database seeded → Run `npm run db:seed` a second time  
+**Expected**: Command completes without errors; no duplicate users or ideas are created; counts remain the same (2 users, 4 ideas)  
+☐ Pass / ❌ Fail
+
+---
+
+## Seed Smoke Test
+
+**Steps**: From the project root, run:
+```sh
+npm run db:reset && npm run dev
+```
+
+- [ ] `npm run db:reset` completes without errors and "Seed completed successfully." is printed.
+- [ ] Navigate to `http://localhost:3000` — redirected to `/login`.
+- [ ] Log in as `admin@innovatepam.local` / `Admin123!` — redirected to `/admin/ideas`.
+- [ ] Four ideas are listed, one in each status: SUBMITTED, UNDER_REVIEW, ACCEPTED, REJECTED.
+- [ ] The ACCEPTED idea has two evaluation history entries; REJECTED idea has one entry showing "(none) → REJECTED — Out of scope for this quarter."
+- [ ] Log out; log in as `demo@innovatepam.local` / `Demo1234!` — redirected to `/ideas`.
+- [ ] The same four ideas are listed under the demo submitter's dashboard.
 
 ---
 

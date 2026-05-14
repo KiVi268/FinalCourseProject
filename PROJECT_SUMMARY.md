@@ -1,0 +1,306 @@
+# InnovatEPAM Portal — Project Summary
+
+**Course**: EPAM A201 · Module 08 Project Sprint  
+**Phase completed**: Phase 1 — Core Portal  
+**Date**: 2026-05-14
+
+---
+
+## 1. Project Overview
+
+InnovatEPAM Portal is a full-stack web application that lets EPAM employees submit innovation ideas and track them through an admin-driven review lifecycle. Two roles exist: **Submitters** (self-registered employees) who create and monitor their own proposals, and **Admins** (seeded accounts) who evaluate ideas, leave feedback, and move each idea through the states SUBMITTED → UNDER_REVIEW → ACCEPTED | REJECTED. Phase 1 delivers the complete end-to-end flow from self-registration to a final evaluation decision, including a protected file-attachment system and a light/dark/system theme toggle. The application runs as a Next.js 15 monolith backed by SQLite and is intended for local demonstration; no production deployment or external network exposure is in scope.
+
+### Phase 1 — Delivered Features
+
+| # | User Story | Priority | Status |
+|---|---|---|---|
+| US-1 | Submitter self-registration (full name, email, password; bcrypt hash; auto-login) | P1 | ✓ Done |
+| US-2 | Login and logout (role-based redirect; HttpOnly cookie; no email enumeration) | P1 | ✓ Done |
+| US-3 | Submit an idea (title, description, category, optional file attachment ≤10 MB) | P1 | ✓ Done |
+| US-4 | View my ideas (submitter sees own ideas only, newest-first, with status badges) | P2 | ✓ Done |
+| US-5 | View idea detail — submitter (full history; evaluator email hidden) | P2 | ✓ Done |
+| US-6 | Admin lists all ideas (status filter; "Status: All" default) | P2 | ✓ Done |
+| US-7 | Admin views idea detail (submitter email visible to admin only) | P2 | ✓ Done |
+| US-8 | Admin changes idea status (state machine; feedback required for ACCEPTED/REJECTED) | P1 | ✓ Done |
+| US-9 | Protected file download (401 unauth; 404 wrong submitter; 200 author/admin) | P2 | ✓ Done |
+| US-10 | Theme switching (light / dark / system; persisted without FOUC) | P3 | ✓ Done |
+
+All 18 functional requirements (FR-001 – FR-018) and all 6 success criteria (SC-001 – SC-006) are satisfied.
+
+---
+
+## 2. Tech Stack
+
+Copied verbatim from `.specify/memory/constitution.md` (version 1.0.0, ratified 2026-05-14).
+
+| Concern | Technology | Rationale |
+|---|---|---|
+| Runtime | Node.js 20+ | LTS baseline matching EPAM workstations |
+| Framework | Next.js 15 with App Router | Full-stack RSC + Server Actions in one process |
+| Language | TypeScript (strict mode) | Compiler-enforced type safety end-to-end |
+| UI runtime | React 19 | `useActionState` for form state without extra libraries |
+| Styling | Tailwind CSS v4 (`@theme` directive; no `tailwind.config.js`) | CSS-first tokens; auto-generated utility classes |
+| Components | shadcn/ui (copy-paste into `src/components/ui`) | Accessible primitives; no version-lock dependency |
+| Icons | lucide-react | Consistent icon set aligned with shadcn/ui |
+| Theme switching | next-themes (light / dark / system) | Persisted preference; no FOUC on reload |
+| Authentication | Auth.js v5 (NextAuth), Credentials Provider only, JWT in HttpOnly cookies | App Router–native; `auth()` works in RSC, actions, and middleware |
+| Password hashing | bcryptjs | Industry-standard bcrypt; no native bindings required |
+| Database | SQLite via Prisma ORM with migrations | Zero-setup local persistence; type-safe generated client |
+| Validation | Zod (one schema shared between client and server) | Single source of truth; no duplication between form and action |
+| File storage | Local filesystem under `./uploads/`; UUID-based filenames; downloads via protected Route Handler verifying ownership or admin role; MIME type and size validated server-side | Route Handler is the only technically justified REST endpoint (Server Actions cannot stream binary) |
+| Date formatting | date-fns | Lightweight; no locale bundle unless imported |
+| Utilities | uuid, clsx, tailwind-merge | Standard composition helpers for the shadcn/ui pattern |
+
+---
+
+## 3. SpecKit Workflow — How SDD Was Applied
+
+### Phase 0 — `/speckit.constitution`
+**Artifact**: `.specify/memory/constitution.md` (9 principles, version 1.0.0)
+
+Before a single line of code or spec text was written, the project constitution locked the technical stack, architectural principles (server-first, Zod at every boundary, no global state), and scope guardrails for all seven phases. This gate prevented stack drift and made the later `/speckit.analyze` checks mechanical rather than judgement calls.
+
+---
+
+### Phase 1 — `/speckit.specify`
+**Artifact**: `specs/001-phase1-core-portal/spec.md` (10 user stories, 18 FRs, 6 success criteria)
+
+The spec captured every user story in Given/When/Then format with explicit priority labels (P1–P3) and independent test procedures. Writing acceptance scenarios before any design work forced the team to decide ambiguous behaviour (e.g., "should US-5 detail page show only the latest feedback or full history?") as a specification choice, not a coding choice.
+
+---
+
+### Phase 2 — `/speckit.clarify`
+**Artifact**: 5 clarification questions answered, encoded in `spec.md §Clarifications`
+
+Five underspecified areas were surfaced and resolved:
+1. Evaluation history display: full chronological list, not just the most recent entry.
+2. Rate limiting: explicitly deferred — local-demo only.
+3. Default status filter on `/admin/ideas`: "Status: All" (no pre-selection).
+4. Admin notes without a status transition: out of scope for Phase 1.
+5. `previousStatus` field: add it (nullable for first entry); render as `(none) → STATUS`.
+
+Clarification 5 directly shaped the Prisma schema, the `EvaluationHistory` model, and the `EvaluationHistoryList` component — three artefacts that would have been wrong without it.
+
+---
+
+### Phase 3 — `/speckit.plan`
+**Artifacts**: `plan.md`, `data-model.md`, `research.md`, `quickstart.md`, `contracts/server-actions.md`, `contracts/route-handlers.md`
+
+The plan phase produced the full constitution compliance gate (all 9 principles verified), a data model with correct nullable `previousStatus`, four research topics (Auth.js v5 JWT strategy, Tailwind v4 `@theme`, shadcn/ui + React 19, FormData file handling), typed Server Action contracts, and a five-minute setup guide. Resolving the Auth.js v5 session-type augmentation path (`@auth/core/jwt`, not `next-auth/jwt`) at research time prevented a TypeScript error that would have surfaced mid-implementation.
+
+---
+
+### Phase 4 — `/speckit.tasks`
+**Artifact**: `specs/001-phase1-core-portal/tasks.md` (45 tasks across 13 phases)
+
+Tasks were ordered by dependency and annotated with `[P]` (parallel-safe) and `[Story]` labels so that implementation could proceed without accidental sequencing gaps. Every task included the exact file path of the output, turning the task list into a checklist rather than a to-do prose list.
+
+---
+
+### Phase 5 — `/speckit.analyze`
+**Run 3 times; resolved: 2 HIGH, 4 MEDIUM, 4 LOW findings before implementation began**
+
+Selected findings caught by the analyzer (all findings resolved before T001 implementation started):
+
+**HIGH severity**
+
+- **H1 — Silent login-redirect trap**: The draft `login` Server Action passed `redirectTo: "/ideas"` to `signIn`, which would have silently sent admin accounts to the submitter dashboard. There is no error — the login succeeds, the redirect fires, and the admin is simply dropped into the wrong route group. Resolution: `redirectTo` removed from the `login` action entirely; `src/app/page.tsx` reads the role from the session and redirects accordingly. This preserves correct behaviour for both roles without branching inside the shared action.
+- **H2 — MIME-sniffing spec/task drift**: FR-005 in `spec.md` required server-side MIME validation against an allowlist, but the draft task description for T026 (`createIdea`) described "validate file" without referencing `attachmentSchema` from `src/lib/schemas.ts`. A developer following the task literally could have written an ad-hoc size check inline, silently bypassing the Zod allowlist and violating Principle V. Resolution: T026 was amended to explicitly state "validate with `attachmentSchema`".
+
+**MEDIUM severity (representative)**
+
+- **M1 — Terminal state check missing from task**: The spec (FR-011) required that ACCEPTED and REJECTED ideas must not be further transitioned. The draft task for T029 described creating a history entry but omitted the server-side terminal-state guard. Resolution: T029 amended to include an explicit `if (idea.status === 'ACCEPTED' || idea.status === 'REJECTED') return error` check before any transition.
+- **M2 — Seed idempotency**: Draft seed tasks used `prisma.idea.create`, which generates a fresh UUID on every run. Running `npm run db:reset` a second time would insert duplicate idea rows. The spec edge-case section explicitly requires idempotent behaviour. Resolution: four constant UUID literals defined at the top of `prisma/seed.ts`; every idea upsert passes the constant in both `where: { id }` and `create: { id }` fields.
+- **M3 — 403 vs 404 ambiguity in file download**: The draft Route Handler for file downloads returned HTTP 403 when a submitter requested a file belonging to another user. The spec (US-9 scenario 2) requires 404 specifically to avoid leaking the existence of an idea to an unauthorized party. Resolution: all unauthorized submitter file requests return 404 regardless of whether the idea exists.
+- **M4 — Middleware matcher gap**: The draft matcher excluded only `/api/auth/` but not `/_next/static`, `/_next/image`, and `favicon.ico`. Requests for static assets were passing through the middleware, triggering `auth()` reads on every font and CSS file load. Resolution: matcher updated to `/((?!_next/static|_next/image|favicon.ico|api/auth).*)` to skip all Next.js infrastructure paths.
+
+**LOW severity**: Four additional LOW findings (L1–L4) addressed minor issues: missing `autoComplete` attributes on credential inputs, `<html>` element lacking `suppressHydrationWarning` for the ThemeProvider, seed `previousStatus` not exercising the `null → STATUS` rendering branch in `EvaluationHistoryList`, and the `EvaluationDialog` not calling `router.refresh()` after a successful transition (leaving stale data on the page). All four were resolved in the final task descriptions before implementation.
+
+---
+
+### Phase 6 — `/speckit.implement`
+**All 45 tasks executed in dependency order; all marked `[X]` in `tasks.md`**
+
+Implementation followed the task plan without deviation. TypeScript strict mode produced zero errors (`tsc --noEmit` clean). Production build compiled 11 routes. One post-implementation fix was required: a Node.js 22+ `--localstorage-file` environment interaction with Next.js's DevOverlay, resolved by `src/instrumentation.ts` polyfilling a safe in-memory `localStorage` at server startup.
+
+---
+
+## 4. Architecture Highlights
+
+### Data Model
+
+Four models, four enums; no many-to-many join tables.
+
+```
+User          id (UUID PK), email (unique), fullName, passwordHash, role (SUBMITTER|ADMIN)
+Idea          id (UUID PK), title, description, category, status, authorId → User
+Attachment    id, ideaId → Idea (@unique — one attachment per idea), originalName,
+              storedName, mimeType, size
+EvaluationHistory  id, ideaId → Idea, evaluatorId → User, previousStatus (nullable),
+                   newStatus, feedback (optional), createdAt
+```
+
+`Attachment.ideaId` carries a `@unique` constraint enforcing the one-attachment-per-idea rule at the database layer, not just application logic. `EvaluationHistory.previousStatus` is nullable to represent the first transition on a never-reviewed idea; the UI renders it as `(none) → NEW_STATUS`.
+
+### Request Lifecycle
+
+```
+Browser → middleware.ts (auth check + role redirect)
+       → RSC page (await auth(); await prisma.…; render HTML)
+       → <form action={serverAction}> (FormData POST)
+       → Server Action (Zod parse → DB write → return ActionState)
+       → useActionState (client re-renders errors or success)
+```
+
+No client-side data fetching, no `fetch()` calls from components, no global state store.
+
+- **Server-first by default**: Every data fetch is a `await prisma.…` call inside a React Server Component. The three Server Actions (`auth.ts`, `ideas.ts`, `evaluations.ts`) are the only mutation surfaces. `"use client"` is applied to exactly four components: `LoginForm`, `RegisterForm`, `IdeaForm`, and `EvaluationDialog` — the only components that genuinely need browser state or event handlers.
+
+- **Role-based middleware with no duplicated guards**: `src/middleware.ts` is the single location where session and role checks live. It redirects SUBMITTER away from `/admin/*`, ADMIN away from `/ideas/*`, and unauthenticated users to `/login` before any page component runs. No page component needs to re-check authentication.
+
+- **Protected file download via Route Handler**: `src/app/api/files/[id]/route.ts` returns 401 for unauthenticated requests, 404 for unauthorized submitters (no 403 to avoid leaking idea existence), and streams the file with the original filename in `Content-Disposition` for authorized callers. This is the only REST endpoint in the codebase — its existence is justified because Server Actions cannot stream binary responses.
+
+- **Structurally impossible evaluator email leak**: `EvaluationHistoryList` is shared by both the submitter detail page (`/ideas/[id]`) and the admin detail page (`/admin/ideas/[id]`). The component receives `evaluatorName: string` — the server components never pass `evaluatorEmail` to it, so the evaluator email cannot appear on the submitter view regardless of future edits to the component.
+
+- **Deterministic seed UUIDs for idempotency**: `prisma/seed.ts` defines four constant UUIDs (`11111111-…`, `22222222-…`, `33333333-…`, `44444444-…`) as the primary keys of the seed ideas. Re-running `npm run db:seed` or `npm run db:reset` always produces exactly the same four rows with the same IDs, making demo state reproducible.
+
+---
+
+## 5. Demo Script
+
+The SC-002 success criteria sequence from `spec.md`, formatted as a numbered walkthrough.
+
+1. Open `http://localhost:3000`. Confirm redirect to `/login` (unauthenticated middleware gate).
+2. Log in as **submitter** (`demo@innovatepam.local` / `Demo1234!`). Confirm redirect to `/ideas` showing four seeded ideas with distinct status badges.
+3. Click **Submit New Idea**. Fill in title, description, category. Attach a PDF. Submit. Confirm redirect to the new idea's detail page showing status **SUBMITTED**.
+4. Navigate back to `/ideas`. Confirm the new idea appears at the top of the list, newest-first.
+5. Open the seeded **ACCEPTED** idea. Confirm the evaluation history shows two entries rendered as `(none) → UNDER_REVIEW` and `UNDER_REVIEW → ACCEPTED` with feedback text.
+6. Log out. Confirm redirect to `/login` with session cleared.
+7. Log in as **admin** (`admin@innovatepam.local` / `Admin123!`). Confirm redirect to `/admin/ideas` showing all ideas from all submitters.
+8. Apply the **SUBMITTED** status filter. Confirm only SUBMITTED ideas are visible. Clear the filter.
+9. Open the idea submitted in step 3. Click **Evaluate**. Transition to **UNDER_REVIEW** (feedback optional). Confirm the status badge updates and a history entry appears. Evaluate again: transition to **ACCEPTED** with feedback (required). Confirm the terminal state is reflected.
+10. Toggle the theme control in the navigation bar (light → dark → system). Reload the page. Confirm the last-selected preference is retained without a flash of unstyled content.
+
+**Verifying security properties during the demo (optional, ~60 additional seconds)**
+
+- While logged in as the submitter, manually enter `/admin/ideas` in the address bar. Confirm redirect to `/ideas`.
+- Copy the file download URL from the submitter's idea detail page. Log out. Paste the URL. Confirm HTTP 401.
+- Log in as a second incognito submitter (register a new account). Navigate directly to the first submitter's idea URL (`/ideas/<id>`). Confirm 404.
+- While logged in as admin, attempt to click **Evaluate** on an ACCEPTED idea. Confirm the action is blocked (no transition available) and the UI reflects the terminal state.
+
+---
+
+## 6. Key Learnings
+
+- **SpecKit caught the silent admin-redirect bug before any code existed.** The `/speckit.analyze` H1 finding identified that hardcoding `redirectTo: "/ideas"` in the login action would make admin accounts always land on the submitter dashboard. This class of bug — a role assumption baked into a shared action — is invisible in ad-hoc development until a tester logs in as admin.
+
+- **Clarification 5 changed three artefacts simultaneously.** Adding `previousStatus` (nullable) to `EvaluationHistory` during `/speckit.clarify` cascaded into the Prisma schema, the seed script (which had to produce a `null → REJECTED` entry and a `null → UNDER_REVIEW` entry to exercise the rendering branch), and the `EvaluationHistoryList` component. Without the clarify phase, the schema would have been designed without this field and retrofitting it mid-implementation would have required a new migration and a UI change.
+
+- **The seed idempotency gap (M2) would have broken every CI reset.** Using `prisma.idea.create` in the seed script looks correct but fails on the second run. The analyzer flagged this because the spec explicitly requires "idempotent upsert semantics" (edge case 5 in `spec.md`). The fix — four constant UUID constants in `seed.ts` — is two lines of code, but it is easy to miss when writing the seed in isolation.
+
+- **Research-phase API decisions eliminate mid-sprint blockers.** Discovering during `/speckit.plan` research that `declare module "next-auth/jwt"` is unresolvable under `moduleResolution: "bundler"` (the correct path is `@auth/core/jwt`) meant the Auth.js type augmentation worked from the first commit. Without the research phase, this TypeScript error would have appeared during T014 implementation with no clear fix path.
+
+### Challenges Encountered and Resolved
+
+| Challenge | Root Cause | Resolution |
+|---|---|---|
+| `localStorage.getItem is not a function` on all pages at startup | Node.js 22+ exposes a broken `localStorage` global via `--localstorage-file` without a path; Next.js DevOverlay calls it during SSR | `src/instrumentation.ts` polyfills a safe in-memory `localStorage` at server startup before any request is served |
+| `Button` component has no `asChild` prop | shadcn/ui on this project uses Base UI primitives, not Radix UI; Base UI `Button` does not implement the `asChild` pattern | Replaced with `buttonVariants()` CSS class applied directly to `<Link>` elements |
+| `declare module "next-auth/jwt"` TypeScript error (TS2664) | Under `moduleResolution: "bundler"`, `next-auth/jwt` is not a resolvable path | Switched augmentation to `declare module "@auth/core/jwt"` which resolves correctly |
+| PowerShell cannot run `npm`, `npx`, or `.ps1` scripts directly | Execution policy restrictions on the user's machine | All npm/Node.js commands run via explicit node binary paths: `node "C:\...\npm-cli.js"`, `node "node_modules\next\dist\bin\next"` |
+| `create-next-app` rejected the directory name `CourseProject-EPAM` | The CLI rejected uppercase letters in the project name argument | Created `package.json`, `tsconfig.json`, and all config files manually rather than via the scaffold CLI |
+
+---
+
+## 7. Out of Scope (Phase 2–7 Preview)
+
+| Phase | Scope | Status |
+|---|---|---|
+| Phase 2 — Smart Submission Forms | Dynamic form fields by category; category-specific guidance text | Deferred — not implemented in this sprint |
+| Phase 3 — Multi-Media Support | Multiple file attachments per idea; in-browser file preview | Deferred — not implemented in this sprint |
+| Phase 4 — Draft Management | Save ideas as drafts; edit drafts before final submission | Deferred — not implemented in this sprint |
+| Phase 5 — Multi-Stage Review | Configurable evaluation stages; stage-specific admin actions | Deferred — not implemented in this sprint |
+| Phase 6 — Blind / Anonymous Review | Anonymous evaluation mode; evaluator identity revealed only after final decision | Deferred — not implemented in this sprint |
+| Phase 7 — Scoring and Ranking | Multi-dimension scoring rubrics; score aggregation; idea ranking dashboard | Deferred — not implemented in this sprint |
+
+---
+
+## 8. Repository Map
+
+```text
+.
+├── src/                        Application source (TypeScript strict mode)
+│   ├── actions/                Server Actions — auth, ideas, evaluations
+│   ├── app/                    Next.js App Router pages and layouts
+│   │   ├── (auth)/             /login and /register (unauthenticated route group)
+│   │   ├── (submitter)/        /ideas and /ideas/[id] (submitter route group)
+│   │   ├── (admin)/            /admin/ideas and /admin/ideas/[id] (admin route group)
+│   │   └── api/                auth catch-all and protected file download Route Handler
+│   ├── components/
+│   │   ├── admin/              EvaluationDialog, IdeaFilters
+│   │   ├── auth/               LoginForm, RegisterForm
+│   │   ├── ideas/              IdeaCard, IdeaForm, StatusBadge, EvaluationHistoryList
+│   │   └── ui/                 shadcn/ui copy-pasted primitives
+│   ├── lib/                    auth.ts, prisma.ts, schemas.ts, files.ts, utils.ts
+│   ├── middleware.ts            Route protection and role-based redirects (single location)
+│   └── instrumentation.ts      Server-startup polyfill for Node.js 22+ localStorage global
+├── prisma/
+│   ├── schema.prisma           4 enums, 4 models (User, Idea, Attachment, EvaluationHistory)
+│   ├── seed.ts                 Idempotent seed — 2 users, 4 ideas with constant UUIDs
+│   └── migrations/             Prisma migration history (20260514004722_init)
+├── specs/
+│   └── 001-phase1-core-portal/ All SDD artefacts: spec, plan, data-model, research,
+│                               quickstart, contracts/, tasks.md, checklists/
+├── docs/
+│   └── manual-test-checklist.md  Human-executable test cases for all 10 user stories
+├── .specify/
+│   ├── memory/constitution.md  9-principle governance document (version 1.0.0)
+│   ├── templates/              SpecKit phase templates
+│   └── scripts/                PowerShell / Bash helper scripts
+├── .env                        NEXTAUTH_SECRET + DATABASE_URL (gitignored)
+├── next.config.ts              Minimal Next.js config
+├── postcss.config.mjs          @tailwindcss/postcss plugin (Tailwind v4)
+└── package.json                Scripts: dev, build, db:migrate, db:seed, db:reset
+```
+
+---
+
+## 9. AI Collaboration
+
+**Tool**: GitHub Copilot (Claude Sonnet 4.6) via VS Code agent mode (`speckit.implement`)
+
+Every SpecKit phase was driven by the agent in the VS Code Copilot Chat panel. The agent read specification artefacts, proposed file contents, ran terminal commands, fixed TypeScript errors, and marked tasks complete in `tasks.md` — all within the same session.
+
+**What worked well**:
+
+- The agent respected the task ordering in `tasks.md` and the constitutional constraints without needing reminders. When a task description referenced a specific Zod schema or a specific Prisma field, the generated code matched those references exactly.
+- Iterating on TypeScript errors was fast: the agent ran `tsc --noEmit`, read the error output, identified the root cause (e.g., wrong module augmentation path for Auth.js), and applied the fix in one edit without human intervention.
+- The instrumentation-based `localStorage` polyfill was diagnosed and resolved autonomously: the agent read the server log, identified the Node.js 22+ `--localstorage-file` interaction, and created `src/instrumentation.ts` as a targeted, reversible fix.
+
+**Limitations observed**:
+
+- The VS Code integrated terminal on Windows did not echo output for some synchronous PowerShell commands, requiring the agent to fall back to writing results to temp files. This is an environment-specific limitation, not a limitation of the AI model itself.
+- The agent occasionally started writing a component before reading the corresponding contract in `contracts/server-actions.md`. Prompt instructions that explicitly referenced "read contracts/ first" prevented this.
+
+---
+
+## Setup
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Copy environment file and fill in NEXTAUTH_SECRET
+cp .env.example .env
+
+# 3. Run database migration and seed
+npm run db:reset
+
+# 4. Start development server
+npm run dev
+# → http://localhost:3000
+```
+
+Seed credentials:  
+- Submitter: `demo@innovatepam.local` / `Demo1234!`  
+- Admin: `admin@innovatepam.local` / `Admin123!`

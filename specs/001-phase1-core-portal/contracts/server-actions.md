@@ -40,7 +40,7 @@ type ActionState =
 ```
 
 On success, `signIn` performs the redirect internally — no explicit `redirect()` call needed.  
-On failure, return structured field errors compatible with react-hook-form's `setError`.
+On failure, return `{ success: false, errors: { fieldName: ["message"] } }` read from `useActionState` to render inline field errors.
 
 ### Side Effects
 

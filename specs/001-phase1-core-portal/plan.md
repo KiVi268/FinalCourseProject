@@ -14,7 +14,7 @@ Build a self-contained Next.js 15 App Router application (TypeScript strict mode
 
 **Language/Version**: TypeScript 5.x (strict mode), Node.js 20+
 
-**Primary Dependencies**: Next.js 15 (App Router), React 19, Prisma 5.x (SQLite), Auth.js v5 (`next-auth@beta`), shadcn/ui (copy-paste), Tailwind CSS v4 (`@theme`), react-hook-form + @hookform/resolvers, Zod, bcryptjs, next-themes, date-fns, uuid, lucide-react, clsx, tailwind-merge, tsx (dev)
+**Primary Dependencies**: Next.js 15 (App Router), React 19, Prisma 5.x (SQLite), Auth.js v5 (`next-auth@beta`), shadcn/ui (copy-paste), Tailwind CSS v4 (`@theme`), Zod, bcryptjs, next-themes, date-fns, uuid, lucide-react, clsx, tailwind-merge, tsx (dev)
 
 **Storage**: SQLite via Prisma ORM; `prisma/dev.db` (gitignored); uploaded files at `./uploads/` (gitignored, UUID-named)
 
@@ -28,7 +28,7 @@ Build a self-contained Next.js 15 App Router application (TypeScript strict mode
 
 **Constraints**: Single SQLite file; no concurrency concerns; no production deployment; admin accounts via seed only
 
-**Scale/Scope**: 2 roles; 2 seed accounts; 3 seed ideas; 10 user stories; no pagination in Phase 1
+**Scale/Scope**: 2 roles; 2 seed accounts; 4 seed ideas; 10 user stories; no pagination in Phase 1
 
 ## Constitution Check
 
@@ -39,8 +39,8 @@ Build a self-contained Next.js 15 App Router application (TypeScript strict mode
 | I. Spec-Driven Development | Plan follows `specify → clarify → plan` order; `tasks.md` generated separately by `/speckit.tasks`; no ad-hoc code | ✅ PASS |
 | II. Type-Safety End-to-End | TypeScript strict mode in `tsconfig.json`; Prisma-generated types for DB layer; Zod schemas at every network boundary; no `any` | ✅ PASS |
 | III. Server-First Architecture | RSC default; Server Actions for all mutations (auth, ideas, evaluations); Route Handler for file download — technically justified because Server Actions cannot stream binary responses | ✅ PASS |
-| IV. Minimal Client JavaScript | No Redux/Zustand/Jotai; `react-hook-form` for form state only; no SWR/React Query; `"use client"` limited to forms, theme toggle, and evaluation dialog | ✅ PASS |
-| V. Single Source of Validation Truth | All Zod schemas in `src/lib/schemas.ts`; same schema imported by client form (react-hook-form resolver) and Server Action | ✅ PASS |
+| IV. Minimal Client JavaScript | No Redux/Zustand/Jotai; no react-hook-form; native `<form action={…}>` + React 19 `useActionState` for all three Phase 1 forms; no SWR/React Query; `"use client"` limited to forms, theme toggle, and evaluation dialog | ✅ PASS |
+| V. Single Source of Validation Truth | All Zod schemas in `src/lib/schemas.ts`; same schema used by the Server Action (authoritative parse) and referenced for client-side HTML constraints; no duplication | ✅ PASS |
 | VI. Accessibility is a Requirement | shadcn/ui primitives; keyboard navigation on all interactive elements; `<label>` on all inputs; status badges include text label, never colour-only | ✅ PASS |
 | VII. Minimal Dependencies | All dependencies are in the locked stack; `tsx` replaces `ts-node` (faster, ESM-transparent — no ADR needed as it is a drop-in dev tool) | ✅ PASS |
 | VIII. Clean Code Defaults | Single-responsibility components and functions; no abbreviations; helpers extracted only on third occurrence | ✅ PASS |

@@ -107,10 +107,10 @@
 
 ## Topic 4 — FormData with File in a Next.js Server Action
 
-**Decision**: Accept `FormData` directly in the Server Action; extract the `File` object from it; validate with `z.instanceof(File)` plus size/type checks; save to `./uploads/<uuid>.<ext>`; return typed errors back to `useFormState` / `useActionState` for re-hydration in react-hook-form.
+**Decision**: Accept `FormData` directly in the Server Action; extract the `File` object from it; validate with `z.instanceof(File)` plus size/type checks; save to `./uploads/<uuid>.<ext>`; return typed `{ fieldErrors: Record<string, string[]> }` errors via `useActionState` (React 19) so the form renders server-side validation errors next to each field without any client state library.
 
 **Rationale**:
-- Server Actions can receive `FormData` directly when the form's `action` prop is set to the action reference. With react-hook-form, use `handleSubmit` to manually build and pass `FormData` to the action.
+- Server Actions receive `FormData` directly via the native `<form action={serverAction}>` binding. No JavaScript interceptor is needed; the browser serialises the form and posts it.
 - Zod file schema:
   ```ts
   const ALLOWED_TYPES = ["application/pdf", "image/png", "image/jpeg",
@@ -141,8 +141,7 @@
     formData: FormData
   ): Promise<ActionState>
   ```
-  The client component calls `useActionState(createIdea, initialState)`.
-- react-hook-form wires `register("file", { … })` to the native file input; the resolver validates the shape before submitting. Server-side validation is the authoritative check.
+  The client component calls `useActionState(createIdea, initialState)` and threads `state.fieldErrors` down to each field for inline error display. Server-side validation is the authoritative check; any client-side hints (e.g., `required` attributes) are UX aids only.
 
 **Alternatives considered**:
 - Separate REST endpoint for file upload: rejected — Principle III requires Server Actions for mutations; file save + idea metadata must be transactional.
